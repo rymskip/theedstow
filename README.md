@@ -42,6 +42,11 @@ when it publishes none. A recipe whose repository is not on GitHub lists them
 with `extra.versions`: a `url` and a `pattern` whose first capture group
 matches each version on that page.
 
+A recipe built from the submodules a release tag pins, rather than from a
+release archive, names them in `extra.submodules`: each context variable holding
+a commit, mapped to the submodule's path in `about.repository`. A bump moves
+each variable to the commit the new release's tag pins.
+
 | Task | What it does |
 | --- | --- |
 | `pixi run build [recipes/<name>]` | Build and test recipes for the current platform |

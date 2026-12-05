@@ -4,7 +4,9 @@
 // set), or else the release GitHub marks as latest for about.repository, or
 // else its highest stable tag. The releases in between come from
 // extra.versions, or else about.repository's GitHub releases, or else its tags,
-// with extra.tag_prefix stripped from tags. Only ever moves forward.
+// with extra.tag_prefix stripped from tags. A context variable named in
+// extra.submodules moves to the commit the new release's tag pins that
+// submodule to. Only ever moves forward.
 import { encodeHex } from "@std/encoding/hex";
 import {
   compare,
@@ -32,6 +34,8 @@ import {
 } from "./workspace.ts";
 
 const LatestRelease = z.object({ tag_name: z.string() });
+
+const Submodule = z.object({ type: z.literal("submodule"), sha: z.string() });
 
 const ReleaseListing = z.array(
   z.object({
@@ -296,6 +300,59 @@ function pendingVersions(
   );
 }
 
+// The commit the repository's tag for the version pins the submodule at path to.
+async function submoduleCommit(
+  recipe: RenderedRecipe,
+  version: string,
+  path: string,
+): Promise<string> {
+  const repository = githubRepository(recipe.about.repository);
+  if (repository === undefined) {
+    throw new Error(
+      `about.repository ${recipe.about.repository} is not on GitHub, which extra.submodules needs`,
+    );
+  }
+  const tag = `${recipe.extra?.tag_prefix ?? "v"}${version}`;
+  const url =
+    `https://api.github.com/repos/${repository}/contents/${path}?ref=${tag}`;
+  const entry = Submodule.safeParse(
+    await (await fetchOk(url, { headers: githubHeaders() })).json(),
+  );
+  if (!entry.success) {
+    throw new Error(`${path} at ${repository} ${tag} is not a submodule`);
+  }
+  return entry.data.sha;
+}
+
+// The current and next commit of each extra.submodules context variable.
+async function submoduleRevisions(
+  path: string,
+  pending: Pending,
+  version: string,
+): Promise<Map<string, { previous: string; next: string }>> {
+  const revisions = new Map<string, { previous: string; next: string }>();
+  const recipe = pending.current[0].recipe;
+  for (
+    const [variable, submodule] of Object.entries(
+      recipe.extra?.submodules ?? {},
+    )
+  ) {
+    const line = new RegExp(`^ {2}${variable}: "([0-9a-f]{40})"$`, "gm");
+    const matches = [...pending.text.matchAll(line)];
+    const previous = matches[0]?.[1];
+    if (matches.length !== 1 || previous === undefined) {
+      throw new Error(
+        `expected one ${variable} line holding a commit in the context of ${path}, found ${matches.length}`,
+      );
+    }
+    revisions.set(variable, {
+      previous,
+      next: await submoduleCommit(recipe, version, submodule),
+    });
+  }
+  return revisions;
+}
+
 async function sha256Of(url: string): Promise<string> {
   const body = await (await fetchOk(url)).arrayBuffer();
   return encodeHex(await crypto.subtle.digest("SHA-256", body));
@@ -354,11 +411,19 @@ async function stageVersion(
   version: string,
   targetPlatforms: string[],
 ): Promise<Build[]> {
+  const revisions = await submoduleRevisions(
+    recipePath(recipe),
+    pending,
+    version,
+  );
   const urlChecksums = new Map<string, string>();
   const checksums = new Map<string, string>();
   for (const { recipe: rendered } of pending.current) {
     for (const source of rendered.source) {
-      const url = source.url.replaceAll(pending.currentVersion, version);
+      let url = source.url.replaceAll(pending.currentVersion, version);
+      for (const { previous, next } of revisions.values()) {
+        url = url.replaceAll(previous, next);
+      }
       const next = urlChecksums.get(url) ?? await sha256Of(url);
       urlChecksums.set(url, next);
       const mapped = checksums.get(source.sha256);
@@ -386,6 +451,15 @@ async function stageVersion(
     "  build_number: 0",
     "build_number",
   );
+  for (const [variable, { next }] of revisions) {
+    text = replaceSingleLine(
+      path,
+      text,
+      new RegExp(`^ {2}${variable}: "[0-9a-f]{40}"$`),
+      `  ${variable}: "${next}"`,
+      variable,
+    );
+  }
   for (const [previous, next] of checksums) {
     text = text.replaceAll(previous, next);
   }

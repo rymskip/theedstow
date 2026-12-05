@@ -45,6 +45,9 @@ const RenderedRecipe = z.object({
     versions: z.object({ url: z.string(), pattern: z.string() }).optional(),
     // Prefix of the upstream release tags, when it is not `v`.
     tag_prefix: z.string().optional(),
+    // Context variables holding the commit a submodule path of
+    // about.repository is pinned to at each release tag.
+    submodules: z.record(z.string(), z.string()).optional(),
   }).optional(),
 });
 
