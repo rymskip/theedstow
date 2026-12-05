@@ -1,0 +1,92 @@
+context:
+  version: "5.5.0"
+  build_number: 0
+  # The commits the macfuse-<version> tag pins its Library-2 and Mount
+  # submodules to. extra.submodules moves them with the version.
+  library_rev: "e9c0433a0ef4694802474c82f47ca024a572153b"
+  mount_rev: "395aa1b3bb90e907c10d1cae03dcee314a2d2a8a"
+
+package:
+  name: macfuse-library
+  version: ${{ version }}
+
+source:
+  - url: https://github.com/macfuse/library/archive/${{ library_rev }}.tar.gz
+    sha256: 1770561cb6e3dd2ced6c75adf142a3c9c5e147d82b1e38061373a0113019513b
+    target_directory: library
+    patches:
+      - link-frameworks.patch
+      - lt-init.patch
+  - url: https://github.com/macfuse/mount/archive/${{ mount_rev }}.tar.gz
+    sha256: 0985a8c553ba831f7217b2cf7480ac4e0195731edc6aa2950c85425a80ced125
+    target_directory: mount
+
+build:
+  number: ${{ build_number }}
+  # macFUSE is the macOS FUSE implementation; conda-forge's libfuse covers Linux.
+  skip: not osx
+  dynamic_linking:
+    overlinking_behavior: error
+    # The MFMount framework comes from the macFUSE system install, beside its
+    # file system extension, and is never packaged.
+    missing_dso_allowlist:
+      - /Library/Filesystems/macfuse.fs/Contents/Frameworks/MFMount.framework/Versions/A/MFMount
+  script: build.sh
+
+requirements:
+  build:
+    - ${{ compiler("c") }}
+    - ${{ stdlib("c") }}
+    - make
+    - autoconf
+    - automake
+    - libtool
+    # AM_ICONV's macro, which autoreconf reads from gettext's aclocal files.
+    - gettext
+  host:
+    - libiconv
+  run_exports:
+    - ${{ pin_subpackage("macfuse-library", upper_bound="x") }}
+
+tests:
+  - package_contents:
+      lib:
+        - fuse
+      include:
+        - fuse/fuse.h
+        - fuse/fuse_lowlevel.h
+        - fuse.h
+      files:
+        - lib/pkgconfig/fuse.pc
+  - script:
+      - pkg-config --atleast-version=2.6.0 fuse
+      - test "$(pkg-config --modversion fuse)" = 2.9.9
+      - $CC $CFLAGS test-link.c $(pkg-config --cflags --libs fuse) $LDFLAGS -o test-link
+    requirements:
+      build:
+        - ${{ compiler("c") }}
+        - ${{ stdlib("c") }}
+      run:
+        - pkg-config
+    files:
+      recipe:
+        - test-link.c
+
+about:
+  homepage: https://macfuse.github.io
+  repository: https://github.com/macfuse/macfuse
+  license: LGPL-2.1-only
+  license_file: library/COPYING.LIB
+  summary: macFUSE's user space library, libfuse 2 for macOS
+  description: |
+    libfuse 2.9.9 as macFUSE builds it, with its headers and fuse.pc, so FUSE
+    file systems such as those built on the fuser crate compile and link on
+    macOS. Mounting a volume needs macFUSE itself installed: the library loads
+    the MFMount framework from the macFUSE system install, which also holds the
+    file system extension.
+
+extra:
+  tag_prefix: macfuse-
+  submodules:
+    library_rev: Library-2
+    mount_rev: Mount

@@ -1,0 +1,16 @@
+# Only macOS builds, but rattler-build resolves stdlib("c") before it reads build.skip.
+c_stdlib:
+  - if: osx
+    then: macosx_deployment_target
+  - if: linux
+    then: sysroot
+  - if: win
+    then: vs
+# The MFMount framework's own deployment target.
+c_stdlib_version:
+  - if: osx
+    then: "12.0"
+  - if: linux
+    then: "2.17"
+  - if: win
+    then: "2022"

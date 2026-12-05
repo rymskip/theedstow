@@ -1,0 +1,16 @@
+Link the frameworks with -framework: -delay_framework is an option of Apple's
+closed-source linker, which conda-forge's ld64 lacks. The load commands are the
+same LC_LOAD_DYLIB either way; only the frameworks' initializers run at load
+time instead of on first use.
+
+--- a/configure.ac	2026-09-16 08:26:41
++++ b/configure.ac	2026-12-05 03:41:03
+@@ -80,7 +80,7 @@
+ libfuse_libs="$libfuse_libs $LTLIBICONV"
+ AM_CONDITIONAL(ICONV, test "$am_cv_func_iconv" = yes)
+ if test "$arch" = darwin; then
+-	libfuse_libs="$libfuse_libs -licucore -Wl,-delay_framework,CoreFoundation -Wl,-delay_framework,DiskArbitration -Wl,-delay_framework,MFMount"
++	libfuse_libs="$libfuse_libs -licucore -framework CoreFoundation -framework DiskArbitration -framework MFMount"
+ fi
+ AC_SUBST(libfuse_libs)
+ 

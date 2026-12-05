@@ -1,0 +1,13 @@
+Initialize libtool with LT_INIT, which replaced the obsolete AC_PROG_LIBTOOL.
+
+--- a/configure.ac	2026-09-16 08:26:41
++++ b/configure.ac	2026-12-05 03:44:39
+@@ -7,7 +7,7 @@
+ m4_ifdef([AM_SILENT_RULES], [AM_SILENT_RULES(yes)])
+ AC_CONFIG_HEADERS(include/config.h)
+ 
+-AC_PROG_LIBTOOL
++LT_INIT
+ AC_PROG_CC
+ AC_PROG_MKDIR_P
+ AM_PROG_CC_C_O
