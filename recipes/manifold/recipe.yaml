@@ -1,5 +1,5 @@
 context:
-  version: "3.5.5"
+  version: "4.0.0"
   build_number: 0
 
 package:
@@ -8,7 +8,7 @@ package:
 
 source:
   url: https://github.com/elalish/manifold/archive/refs/tags/v${{ version }}.tar.gz
-  sha256: e4542acaa8852e7151928a78f908711bf30f4da5132c0f735f1ba739997e19d1
+  sha256: 9de660d74004d2fd0ee13f5c05638069130e3ca9afc4ef75d2089283788ab13e
 
 build:
   number: ${{ build_number }}
