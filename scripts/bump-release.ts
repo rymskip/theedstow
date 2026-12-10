@@ -7,6 +7,7 @@
 // with extra.tag_prefix stripped from tags. A context variable named in
 // extra.submodules moves to the commit the new release's tag pins that
 // submodule to. Only ever moves forward.
+import { delay } from "@std/async/delay";
 import { encodeHex } from "@std/encoding/hex";
 import {
   compare,
@@ -89,8 +90,47 @@ class HttpError extends Error {
   }
 }
 
+const fetchAttempts = 4;
+const fetchTimeoutMs = 300_000;
+
+// A server error, a rate limit, a dropped connection or a timeout says nothing
+// about the request itself, so it gets tried again.
+async function fetchRetrying(
+  url: string,
+  init?: RequestInit,
+): Promise<Response> {
+  for (let attempt = 1;; attempt++) {
+    const wait = 2 ** attempt * 1000;
+    let response: Response;
+    try {
+      response = await fetch(url, {
+        ...init,
+        signal: AbortSignal.timeout(fetchTimeoutMs),
+      });
+    } catch (error) {
+      const transient = error instanceof TypeError ||
+        (error instanceof DOMException && error.name === "TimeoutError");
+      if (!transient || attempt === fetchAttempts) {
+        throw error;
+      }
+      console.log(`${url} failed (${error}), retrying in ${wait / 1000}s`);
+      await delay(wait);
+      continue;
+    }
+    const transient = response.status === 429 || response.status >= 500;
+    if (!transient || attempt === fetchAttempts) {
+      return response;
+    }
+    console.log(
+      `${url} answered ${response.status}, retrying in ${wait / 1000}s`,
+    );
+    await response.body?.cancel();
+    await delay(wait);
+  }
+}
+
 async function fetchOk(url: string, init?: RequestInit): Promise<Response> {
-  const response = await fetch(url, init);
+  const response = await fetchRetrying(url, init);
   if (!response.ok) {
     throw new HttpError(response.status, url, await response.text());
   }
@@ -199,7 +239,7 @@ async function latestVersion(recipe: RenderedRecipe): Promise<string> {
   }
   const tagPrefix = recipe.extra?.tag_prefix;
   const url = `https://api.github.com/repos/${repository}/releases/latest`;
-  const response = await fetch(url, { headers: githubHeaders() });
+  const response = await fetchRetrying(url, { headers: githubHeaders() });
   if (response.status === 404) {
     await response.body?.cancel();
     return await latestTag(repository, tagPrefix);
