@@ -1,5 +1,5 @@
 context:
-  version: "2.49.0"
+  version: "2.49.1"
   build_number: 0
 
 package:
@@ -9,7 +9,7 @@ package:
 source:
   # Single universal (x86_64 + arm64) release archive covers both macOS subdirs.
   - url: https://github.com/yonaskolb/XcodeGen/releases/download/${{ version }}/xcodegen.zip
-    sha256: ae5598b33a19ad1e23e775d6648f97375c3529c970905f489358a21055b65e53
+    sha256: 85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b
 
 build:
   number: ${{ build_number }}
