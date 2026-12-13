@@ -1,6 +1,6 @@
 context:
   version: "0.21.3"
-  build_number: 0
+  build_number: 1
 
 package:
   name: paseo
@@ -20,28 +20,31 @@ build:
     # Windows API sets are OS-provided, but the check does not resolve them.
     missing_dso_allowlist:
       - api-ms-win-*.dll
+      - ext-ms-win-*.dll
   script:
-    # npm links a folder it installs globally, so it gets an archive instead.
-    # Every native dependency ships prebuilt, so no install script needs to run.
+    # The lockfile pins every dependency by hash, and each native one ships
+    # prebuilt, so no install script needs to run.
     - if: unix
       then:
         - export npm_config_cache="$SRC_DIR/.npm-cache"
-        - npm pack --ignore-scripts
-        - >-
-          npm install --global --prefix "$PREFIX" --ignore-scripts --no-audit --no-fund
-          "./getpaseo-cli-${{ version }}.tgz"
-        - cd "$PREFIX/lib/node_modules/@getpaseo/cli"
+        - mkdir -p "$PREFIX/bin" "$PREFIX/lib/paseo"
+        - cp "$RECIPE_DIR/package.json" "$RECIPE_DIR/package-lock.json" "$PREFIX/lib/paseo/"
+        - cd "$PREFIX/lib/paseo"
+        - npm ci --ignore-scripts --no-audit --no-fund
         - node "$RECIPE_DIR/prune.mjs"
         - cp node_modules/@anthropic-ai/claude-agent-sdk/LICENSE.md "$SRC_DIR/LICENSE-claude-agent-sdk.md"
         # Runs on this package's Node.js, whichever one comes first on PATH.
         - node "$RECIPE_DIR/pin-node.mjs" "$PREFIX/bin/node"
+        - ln -s ../lib/paseo/node_modules/@getpaseo/cli/bin/paseo "$PREFIX/bin/paseo"
       else:
         - set "npm_config_cache=%SRC_DIR%\.npm-cache"
-        - call npm pack --ignore-scripts
-        - >-
-          call npm install --global --prefix "%PREFIX%" --ignore-scripts --no-audit --no-fund
-          ".\getpaseo-cli-${{ version }}.tgz"
-        - cd /d "%PREFIX%\node_modules\@getpaseo\cli"
+        - if not exist "%SCRIPTS%" mkdir "%SCRIPTS%"
+        - copy "%RECIPE_DIR%\paseo.cmd" "%SCRIPTS%\paseo.cmd"
+        - mkdir "%PREFIX%\lib\paseo"
+        - copy "%RECIPE_DIR%\package.json" "%PREFIX%\lib\paseo\package.json"
+        - copy "%RECIPE_DIR%\package-lock.json" "%PREFIX%\lib\paseo\package-lock.json"
+        - cd /d "%PREFIX%\lib\paseo"
+        - call npm ci --ignore-scripts --no-audit --no-fund
         - node "%RECIPE_DIR%\prune.mjs"
         - copy node_modules\@anthropic-ai\claude-agent-sdk\LICENSE.md "%SRC_DIR%\LICENSE-claude-agent-sdk.md"
 
@@ -76,7 +79,7 @@ tests:
       files:
         - if: unix
           then: bin/paseo
-          else: paseo.cmd
+          else: Scripts/paseo.cmd
   - script:
       - if: unix
         then:
@@ -101,3 +104,6 @@ about:
     Paseo's CLI and daemon with their npm dependencies, run by conda-forge's
     Node.js. The agents it drives, such as claude, codex and opencode, are
     installed separately and found on PATH.
+
+extra:
+  npm_package: "@getpaseo/cli"

@@ -1,5 +1,5 @@
 // Drops what paseo's own desktop build drops from its dependencies. Runs in the
-// installed @getpaseo/cli directory.
+// directory that holds node_modules.
 import { readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 

@@ -4,16 +4,9 @@ import { readdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 
-const windows = process.platform === "win32";
-const cli = join(
-  process.env.PREFIX,
-  ...(windows ? [] : ["lib"]),
-  "node_modules",
-  "@getpaseo",
-  "cli",
-);
+const modules = join(process.env.PREFIX, "lib", "paseo", "node_modules");
 
-const anthropic = readdirSync(join(cli, "node_modules", "@anthropic-ai"));
+const anthropic = readdirSync(join(modules, "@anthropic-ai"));
 const binaries = anthropic.filter((name) =>
   name.startsWith("claude-agent-sdk-")
 );
@@ -21,16 +14,15 @@ if (!anthropic.includes("claude-agent-sdk") || binaries.length > 0) {
   throw new Error(`unexpected @anthropic-ai packages: ${anthropic.join(", ")}`);
 }
 
-const require = createRequire(join(cli, "package.json"));
-const serverRequire = createRequire(
-  join(cli, "node_modules", "@getpaseo", "server", "package.json"),
+const require = createRequire(
+  join(modules, "@getpaseo", "server", "package.json"),
 );
-serverRequire("sherpa-onnx-node");
-await serverRequire("esbuild").transform("const answer: number = 42", {
+require("sherpa-onnx-node");
+await require("esbuild").transform("const answer: number = 42", {
   loader: "ts",
 });
 
-const [shell, args] = windows
+const [shell, args] = process.platform === "win32"
   ? ["cmd.exe", ["/c", "echo terminal-works"]]
   : ["/bin/sh", ["-c", "echo terminal-works"]];
 const terminal = require("node-pty").spawn(shell, args, { cols: 80, rows: 24 });
