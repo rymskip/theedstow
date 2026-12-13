@@ -22,8 +22,14 @@ remove(
 const nodePty = join("node_modules", "node-pty");
 const platform = `${process.platform}-${process.arch}`;
 remove(join(nodePty, "prebuilds"), (name) => name !== platform);
-if (process.platform !== "win32") {
-  rmSync(join(nodePty, "third_party"), { recursive: true });
+const thirdParty = join(nodePty, "third_party");
+if (process.platform === "win32") {
+  const conpty = join(thirdParty, "conpty");
+  for (const version of readdirSync(conpty)) {
+    remove(join(conpty, version), (name) => name !== `win10-${process.arch}`);
+  }
+} else {
+  rmSync(thirdParty, { recursive: true });
 }
 
 // Left over from the packages' own builds and tests.

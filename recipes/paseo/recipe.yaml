@@ -19,7 +19,7 @@ build:
     overlinking_behavior: error
     # Windows API sets are OS-provided, but the check does not resolve them.
     missing_dso_allowlist:
-      - api-ms-win-core-*.dll
+      - api-ms-win-*.dll
   script:
     # npm links a folder it installs globally, so it gets an archive instead.
     # Every native dependency ships prebuilt, so no install script needs to run.
