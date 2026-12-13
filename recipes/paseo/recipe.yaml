@@ -1,0 +1,103 @@
+context:
+  version: "0.21.3"
+  build_number: 0
+
+package:
+  name: paseo
+  version: ${{ version }}
+
+source:
+  url: https://registry.npmjs.org/@getpaseo/cli/-/cli-${{ version }}.tgz
+  sha256: ea977d026c471053ea8bd8439c15123e2987a29725fe0d28dc5f1f1651ecbc18
+
+build:
+  number: ${{ build_number }}
+  dynamic_linking:
+    # Points the prebuilt modules at the host C++ runtime. On macOS they use the
+    # system's, and msgpackr-extract has no header space for another rpath.
+    binary_relocation: ${{ linux }}
+    overlinking_behavior: error
+    # Windows API sets are OS-provided, but the check does not resolve them.
+    missing_dso_allowlist:
+      - api-ms-win-core-*.dll
+  script:
+    # npm links a folder it installs globally, so it gets an archive instead.
+    # Every native dependency ships prebuilt, so no install script needs to run.
+    - if: unix
+      then:
+        - export npm_config_cache="$SRC_DIR/.npm-cache"
+        - npm pack --ignore-scripts
+        - >-
+          npm install --global --prefix "$PREFIX" --ignore-scripts --no-audit --no-fund
+          "./getpaseo-cli-${{ version }}.tgz"
+        - cd "$PREFIX/lib/node_modules/@getpaseo/cli"
+        - node "$RECIPE_DIR/prune.mjs"
+        - cp node_modules/@anthropic-ai/claude-agent-sdk/LICENSE.md "$SRC_DIR/LICENSE-claude-agent-sdk.md"
+        # Runs on this package's Node.js, whichever one comes first on PATH.
+        - node "$RECIPE_DIR/pin-node.mjs" "$PREFIX/bin/node"
+      else:
+        - set "npm_config_cache=%SRC_DIR%\.npm-cache"
+        - call npm pack --ignore-scripts
+        - >-
+          call npm install --global --prefix "%PREFIX%" --ignore-scripts --no-audit --no-fund
+          ".\getpaseo-cli-${{ version }}.tgz"
+        - cd /d "%PREFIX%\node_modules\@getpaseo\cli"
+        - node "%RECIPE_DIR%\prune.mjs"
+        - copy node_modules\@anthropic-ai\claude-agent-sdk\LICENSE.md "%SRC_DIR%\LICENSE-claude-agent-sdk.md"
+
+requirements:
+  build:
+    - nodejs
+    - if: linux
+      then: ${{ stdlib('c') }}
+  # The linking check matches the C and C++ runtimes only against host packages.
+  host:
+    - if: linux
+      then:
+        - libgcc
+        - libstdcxx
+    - if: win
+      then:
+        - ucrt
+        - vc14_runtime
+  run:
+    - nodejs >=22.16.0
+    - if: linux
+      then:
+        - libgcc
+        - libstdcxx
+    - if: win
+      then:
+        - ucrt
+        - vc14_runtime
+
+tests:
+  - package_contents:
+      files:
+        - if: unix
+          then: bin/paseo
+          else: paseo.cmd
+  - script:
+      - if: unix
+        then:
+          - test "$(paseo --version)" = "${{ version }}"
+        else:
+          - for /f "delims=" %%L in ('paseo --version') do set "paseo_version=%%L"
+          - if not "%paseo_version%" == "${{ version }}" (echo paseo --version printed "%paseo_version%" & exit /b 1)
+      - node test-package.mjs
+    files:
+      recipe:
+        - test-package.mjs
+
+about:
+  homepage: https://paseo.sh
+  repository: https://github.com/getpaseo/paseo
+  license: Apache-2.0 AND LicenseRef-Claude-Agent-SDK
+  license_file:
+    - LICENSE
+    - LICENSE-claude-agent-sdk.md
+  summary: Command line and daemon for running coding agents from desktop and mobile
+  description: |
+    Paseo's CLI and daemon with their npm dependencies, run by conda-forge's
+    Node.js. The agents it drives, such as claude, codex and opencode, are
+    installed separately and found on PATH.

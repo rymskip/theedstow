@@ -1,0 +1,7 @@
+c_stdlib:
+  - if: linux
+    then: sysroot
+# The speech addon, sherpa-onnx, needs glibc 2.32. This is the next sysroot.
+c_stdlib_version:
+  - if: linux
+    then: "2.34"
