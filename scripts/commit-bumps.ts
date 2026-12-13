@@ -1,9 +1,16 @@
 // Commits each bumped recipe's staged releases oldest first, one commit per
 // release that built on every planned platform. A recipe stops at its first
 // release that failed anywhere, so the next run retries from there.
-import { join } from "@std/path";
+import { exists } from "@std/fs";
+import { dirname, join } from "@std/path";
 import { z } from "zod";
-import { Build, git, recipePath, stagedRecipePath } from "./workspace.ts";
+import {
+  Build,
+  git,
+  npmManifests,
+  recipePath,
+  stagedRecipePath,
+} from "./workspace.ts";
 
 const Bumped = z.array(
   z.object({
@@ -39,6 +46,22 @@ async function built(
   }
 }
 
+// Moves the files a bump changes from the staged release to the recipe.
+async function adopt(recipe: string, version: string): Promise<void> {
+  const folder = dirname(recipePath(recipe));
+  const staged = dirname(stagedRecipePath(recipe, version));
+  for (const file of ["recipe.yaml", ...npmManifests]) {
+    if (!await exists(join(staged, file))) {
+      continue;
+    }
+    await Deno.writeTextFile(
+      join(folder, file),
+      await Deno.readTextFile(join(staged, file)),
+    );
+    await git("add", join(folder, file));
+  }
+}
+
 async function main(): Promise<void> {
   const bumped = Bumped.parse(JSON.parse(Deno.env.get("BUMPED") || "[]"));
   const planned = Builds.parse(JSON.parse(Deno.env.get("BUILDS") || "[]"));
@@ -70,11 +93,7 @@ async function main(): Promise<void> {
         );
         break;
       }
-      await Deno.writeTextFile(
-        recipePath(bump.recipe),
-        await Deno.readTextFile(stagedRecipePath(bump.recipe, version)),
-      );
-      await git("add", recipePath(bump.recipe));
+      await adopt(bump.recipe, version);
       await git(
         "commit",
         "--message",

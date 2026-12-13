@@ -27,6 +27,9 @@ const runners = new Map([
   ["win-64", "windows-2025"],
 ]);
 
+// What a recipe with extra.npm_package installs from, beside its recipe.yaml.
+export const npmManifests = ["package.json", "package-lock.json"];
+
 const Workspace = z.object({
   workspace: z.object({ platforms: z.tuple([z.string()], z.string()) }),
 });
@@ -48,6 +51,9 @@ const RenderedRecipe = z.object({
     // Context variables holding the commit a submodule path of
     // about.repository is pinned to at each release tag.
     submodules: z.record(z.string(), z.string()).optional(),
+    // The npm package a recipe installs from the lockfile in its folder, at
+    // the recipe's version.
+    npm_package: z.string().optional(),
   }).optional(),
 });
 

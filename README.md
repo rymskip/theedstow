@@ -49,6 +49,11 @@ release archive, names them in `extra.submodules`: each context variable holding
 a commit, mapped to the submodule's path in `about.repository`. A bump moves
 each variable to the commit the new release's tag pins.
 
+A recipe that installs an npm package names it in `extra.npm_package` and keeps
+a `package.json` and `package-lock.json` beside its `recipe.yaml`, which pin the
+package and all of its dependencies by hash. A bump moves both files to the new
+release and commits them with the recipe.
+
 | Task | What it does |
 | --- | --- |
 | `pixi run build [recipes/<name>]` | Build and test recipes for the current platform |

@@ -6,7 +6,8 @@
 // extra.versions, or else about.repository's GitHub releases, or else its tags,
 // with extra.tag_prefix stripped from tags. A context variable named in
 // extra.submodules moves to the commit the new release's tag pins that
-// submodule to. Only ever moves forward.
+// submodule to. A recipe with extra.npm_package gets its lockfile moved to the
+// release. Only ever moves forward.
 import { delay } from "@std/async/delay";
 import { encodeHex } from "@std/encoding/hex";
 import {
@@ -17,6 +18,7 @@ import {
   type SemVer,
   tryParse,
 } from "@std/semver";
+import { dirname, join } from "@std/path";
 import { z } from "zod";
 import {
   type Build,
@@ -45,6 +47,16 @@ const ReleaseListing = z.array(
     prerelease: z.boolean(),
   }),
 );
+
+const NpmLock = z.object({
+  packages: z.record(
+    z.string(),
+    z.object({
+      version: z.string().optional(),
+      integrity: z.string().optional(),
+    }),
+  ),
+});
 
 const releasesPerPage = 100;
 const maxReleasePages = 20;
@@ -393,6 +405,45 @@ async function submoduleRevisions(
   return revisions;
 }
 
+// Moves the lockfile in a staged recipe's folder to the package's version. The
+// dependencies the new version still accepts stay where they are.
+async function lockNpmPackage(
+  folder: string,
+  name: string,
+  version: string,
+): Promise<void> {
+  const { success } = await new Deno.Command("npm", {
+    args: [
+      "install",
+      "--package-lock-only",
+      "--save-exact",
+      "--ignore-scripts",
+      "--no-audit",
+      "--no-fund",
+      `${name}@${version}`,
+    ],
+    cwd: folder,
+    stdout: "inherit",
+    stderr: "inherit",
+  }).output();
+  if (!success) {
+    throw new Error(`locking ${name} ${version} failed`);
+  }
+  const path = join(folder, "package-lock.json");
+  const { packages } = NpmLock.parse(JSON.parse(await Deno.readTextFile(path)));
+  const locked = packages[`node_modules/${name}`]?.version;
+  if (locked !== version) {
+    throw new Error(`${path} locks ${name} ${locked}, expected ${version}`);
+  }
+  // npm installs a package without a hash unchecked. The root has no name.
+  const unchecked = Object.entries(packages).filter(([location, entry]) =>
+    location !== "" && entry.integrity === undefined
+  ).map(([location]) => location);
+  if (unchecked.length > 0) {
+    throw new Error(`${path} has no hash for ${unchecked.join(", ")}`);
+  }
+}
+
 async function sha256Of(url: string): Promise<string> {
   const body = await (await fetchOk(url)).arrayBuffer();
   return encodeHex(await crypto.subtle.digest("SHA-256", body));
@@ -504,6 +555,10 @@ async function stageVersion(
     text = text.replaceAll(previous, next);
   }
   await Deno.writeTextFile(path, text);
+  const npmPackage = pending.current[0].recipe.extra?.npm_package;
+  if (npmPackage !== undefined) {
+    await lockNpmPackage(dirname(path), npmPackage, version);
+  }
 
   const staged = await renderPlatforms(path, targetPlatforms);
   for (const { recipe: rendered } of staged) {
