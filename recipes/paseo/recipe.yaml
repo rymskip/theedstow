@@ -1,6 +1,6 @@
 context:
-  version: "0.21.3"
-  build_number: 1
+  version: "0.21.4"
+  build_number: 0
 
 package:
   name: paseo
@@ -8,7 +8,7 @@ package:
 
 source:
   url: https://registry.npmjs.org/@getpaseo/cli/-/cli-${{ version }}.tgz
-  sha256: ea977d026c471053ea8bd8439c15123e2987a29725fe0d28dc5f1f1651ecbc18
+  sha256: e445456912544f1364b9c59c7009686f4d9edbd6afd26ec16d00ec0e9dead0c4
 
 build:
   number: ${{ build_number }}
