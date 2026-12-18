@@ -1,6 +1,6 @@
 context:
   version: "1.29.3"
-  build_number: 0
+  build_number: 1
   # rustup acts as whichever tool it is invoked as; these are its TOOLS and
   # DUP_TOOLS proxies.
   proxies: >-
@@ -57,7 +57,8 @@ build:
           for %%T in (${{ proxies }}) do
           (copy /b "%LIBRARY_BIN%\rustup.exe" "%LIBRARY_BIN%\%%T.exe" || exit 1)
         - if not exist "%PREFIX%\etc\conda\env_vars.d" mkdir "%PREFIX%\etc\conda\env_vars.d"
-        - copy "%RECIPE_DIR%\env_vars.json" "%PREFIX%\etc\conda\env_vars.d\rustup.json"
+        # Pixi expands Windows activation values through cmd.exe.
+        - copy "%RECIPE_DIR%\env_vars.win.json" "%PREFIX%\etc\conda\env_vars.d\rustup.json"
 
 requirements:
   build:
@@ -83,6 +84,7 @@ tests:
           - proxy=$(RUSTUP_HOME="$(mktemp -d)" rustc --version 2>&1 || true)
           - echo "$proxy" | grep -q "rustup could not choose a version of rustc"
         else:
+          - if not "%RUSTUP_HOME%"=="%CONDA_PREFIX%\.rustup" exit 1
           - rustup --version | findstr /r /b /c:"rustup ${{ version | replace('.', '\\.') }}\>"
           - rustup self update 2>&1 | findstr /c:"self-update is disabled for this build of rustup"
           - set "RUSTUP_HOME=%TEMP%\rustup-proxy-test"
