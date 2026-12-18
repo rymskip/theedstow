@@ -45,7 +45,9 @@ about:
   homepage: https://github.com/loonghao/msvc-kit
   repository: https://github.com/loonghao/msvc-kit
   license: MIT
-  license_file: LICENSE
+  license_file:
+    - LICENSE
+    - THIRD-PARTY.txt
   summary: Download and manage portable MSVC and Windows SDK installations
   description: |
     This package contains the msvc-kit CLI. It downloads the compiler and SDK
