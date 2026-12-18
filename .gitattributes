@@ -1,0 +1,2 @@
+scripts/*.ts text eol=lf
+recipes/**/*.patch text eol=lf
