@@ -15,6 +15,9 @@ package:
 source:
   url: https://github.com/rust-lang/rustup/archive/refs/tags/${{ version }}.tar.gz
   sha256: e830fb32300e2bb69068321e701a328a5ebbfe86ec468dbda82f4fc3f6d3f276
+  patches:
+    - if: version == "1.29.3"
+      then: rustup-1.29.3.patch
 
 build:
   number: ${{ build_number }}
@@ -30,8 +33,6 @@ build:
         # Compile the bundled liblzma rather than link whatever pkg-config finds,
         # such as Homebrew's on the macOS runners.
         - export LZMA_API_STATIC=1
-        # rustup 1.29.1 locks chacha20 0.10.1, which crates.io has since yanked.
-        - cargo update --package chacha20
         # no-self-update leaves rustup's own updates to pixi, so `rustup update`
         # never needs a self-installed rustup in CARGO_HOME.
         - >-
@@ -46,8 +47,6 @@ build:
         # the work directory, so the registry lives under the shorter %TEMP%.
         - set "CARGO_HOME=%TEMP%\rustup-cargo-home"
         - for %%I in ("%SRC_DIR%\..") do set "GIT_CEILING_DIRECTORIES=%%~fI"
-        # rustup 1.29.1 locks chacha20 0.10.1, which crates.io has since yanked.
-        - cargo update --package chacha20
         # rustup's build script delay-loads bcrypt.dll and links with /WX, so
         # Windows keeps the default backends, one of which imports it.
         - ${{ cargo_install }} --root "%LIBRARY_PREFIX%" --features no-self-update
@@ -98,6 +97,7 @@ about:
   license_file:
     - LICENSE-MIT
     - LICENSE-APACHE
+    - THIRD-PARTY.txt
   summary: The Rust toolchain installer, with its toolchain proxies and self-update left to pixi
   description: |
     rustup built with the no-self-update feature, shipping the cargo, rustc and
