@@ -1,0 +1,52 @@
+context:
+  version: "0.2.23"
+  build_number: 0
+
+package:
+  name: msvc-kit
+  version: ${{ version }}
+
+source:
+  - url: https://github.com/loonghao/msvc-kit/releases/download/v${{ version }}/msvc-kit-x86_64-windows.exe
+    sha256: 2ee3c564af93eba3c2949c8fb55a009be029a9532f7e633bf57bf2edfdb82350
+    file_name: msvc-kit.exe
+  - url: https://raw.githubusercontent.com/loonghao/msvc-kit/v${{ version }}/LICENSE
+    sha256: 93ba6635fa61cab17d5bfe130f02f74d30ae283011773ac21e68594f8c953228
+
+build:
+  number: ${{ build_number }}
+  skip: target_platform != "win-64"
+  dynamic_linking:
+    overlinking_behavior: error
+  script:
+    - if not exist "%LIBRARY_BIN%" mkdir "%LIBRARY_BIN%"
+    - copy /b msvc-kit.exe "%LIBRARY_BIN%\msvc-kit.exe"
+
+requirements:
+  host:
+    - ucrt
+    - vc14_runtime
+  run:
+    - ucrt
+    - vc14_runtime
+
+tests:
+  - package_contents:
+      bin:
+        - msvc-kit
+  - script:
+      - for /f "delims=" %%L in ('msvc-kit --version') do set "kit_version=%%L"
+      - if not "%kit_version%"=="msvc-kit ${{ version }}" exit /b 1
+      - mkdir "empty toolchain"
+      - msvc-kit list --dir "empty toolchain" > installed.txt
+      - findstr /l /c:"No installations found." installed.txt
+
+about:
+  homepage: https://github.com/loonghao/msvc-kit
+  repository: https://github.com/loonghao/msvc-kit
+  license: MIT
+  license_file: LICENSE
+  summary: Download and manage portable MSVC and Windows SDK installations
+  description: |
+    This package contains the msvc-kit CLI. It downloads the compiler and SDK
+    separately from Microsoft under Microsoft's license terms.
