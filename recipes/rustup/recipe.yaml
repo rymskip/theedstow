@@ -1,6 +1,6 @@
 context:
-  version: "1.29.3"
-  build_number: 1
+  version: "1.29.4"
+  build_number: 0
   # rustup acts as whichever tool it is invoked as; these are its TOOLS and
   # DUP_TOOLS proxies.
   proxies: >-
@@ -14,7 +14,7 @@ package:
 
 source:
   url: https://github.com/rust-lang/rustup/archive/refs/tags/${{ version }}.tar.gz
-  sha256: e830fb32300e2bb69068321e701a328a5ebbfe86ec468dbda82f4fc3f6d3f276
+  sha256: 8a0b6c3eba8712fc93e94f451c6c468e8d3af0422706d8c62e13d0c5dcfa558c
   patches:
     - if: version == "1.29.3"
       then: rustup-1.29.3.patch
