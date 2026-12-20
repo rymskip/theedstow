@@ -1,5 +1,5 @@
 context:
-  version: "0.22.0"
+  version: "0.22.1"
   build_number: 0
 
 package:
@@ -8,7 +8,7 @@ package:
 
 source:
   url: https://registry.npmjs.org/@getpaseo/cli/-/cli-${{ version }}.tgz
-  sha256: cae694631ff3d76e22c4104e40b546ba85795760f79bb3fdc5831ed601d52013
+  sha256: 314d41e7fe98d97c8a8855b5176dd85222cb8b4d5b1bd32ef02b8895fe7daa36
 
 build:
   number: ${{ build_number }}

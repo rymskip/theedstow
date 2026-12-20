@@ -2,6 +2,6 @@
   "name": "paseo-conda",
   "private": true,
   "dependencies": {
-    "@getpaseo/cli": "0.22.0"
+    "@getpaseo/cli": "0.22.1"
   }
 }
