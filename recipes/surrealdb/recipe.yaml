@@ -1,5 +1,5 @@
 context:
-  version: "4.1.2"
+  version: "4.1.5"
   build_number: 0
   download_url: https://download.surrealdb.com/v${{ version }}
 
@@ -11,26 +11,26 @@ source:
   - if: target_platform == "linux-64"
     then:
       url: ${{ download_url }}/surreal-v${{ version }}.linux-amd64.tgz
-      sha256: d245d9588c8ca8488da07ed204e112a1f9fd419a9d7b84e970e10631da90c26b
+      sha256: bc4657758563ce8308dc17fc5333a270ab22edca1bb0a7c65041f486f470f6e1
   - if: target_platform == "linux-aarch64"
     then:
       url: ${{ download_url }}/surreal-v${{ version }}.linux-arm64.tgz
-      sha256: c724c5161c86d27752c4ec15b113770b6c05f3411e42f949532b7104fd3b2ff4
+      sha256: 8949b7ba11eaed8f815668aee7dbf5af03f8dcf9483b29598600532dc823e5d2
   - if: target_platform == "osx-64"
     then:
       url: ${{ download_url }}/surreal-v${{ version }}.darwin-amd64.tgz
-      sha256: a0a1ae5fc6337a3e8712dd3903ff91924b42a22015601daca8df4a4bddf6cc36
+      sha256: fd755f79e8f9d5249a3fe3242e50b66782b77b7a6d6ef5bf6ae204a776a55bf7
   - if: target_platform == "osx-arm64"
     then:
       url: ${{ download_url }}/surreal-v${{ version }}.darwin-arm64.tgz
-      sha256: 4406cf465e63ae66da8f962383e12095f9644ed52aafabd28d3069df1a8eb8c7
+      sha256: 8d0a4593808c78f85d52e79a21695966d74f7f94938b4bd4a82a261b3a6446b3
   - if: target_platform == "win-64"
     then:
       url: ${{ download_url }}/surreal-v${{ version }}.windows-amd64.exe
-      sha256: fafc038caafe255beffeecf437d354128ebede4a58ccf65469ef674d98c1162f
+      sha256: efb58c66fc74f59eb2925303f795ea8252156a545e50057e65a7dc6888e09b6e
       file_name: surreal.exe
   - url: https://static.crates.io/crates/surrealdb/surrealdb-${{ version }}.crate
-    sha256: 185407b6e5f478751ad542efc726f53793481bfc765ab98e16a2914210dc9a8d
+    sha256: d391010684dcbac3263e5aedbdab900ce86f806e3da6080de5a9eb0534211a33
     target_directory: crate
 
 build:
