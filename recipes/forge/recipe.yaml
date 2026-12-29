@@ -1,6 +1,6 @@
 context:
   version: "0.2.4"
-  build_number: 0
+  build_number: 1
   download_url: https://github.com/0xtlt/forge/releases/download/v${{ version }}/forge-v${{ version }}
   # The top-level backend in the release links to this exact rustc_driver.
   rust_version: "1.101.0"
@@ -52,15 +52,23 @@ build:
         - export RUSTC="$BUILD_PREFIX/bin/rustc" RUSTC_BOOTSTRAP=1
         - export CARGO_PROFILE_RELEASE_DEBUG=0 FORGE_BUILD_CHANNEL=stable
         - cargo build --release --locked -p forge-tool -p rustc_codegen_forge
-        - install -m 755 target/release/forge target/release/librustc_codegen_forge.dylib "$PREFIX/bin/"
+        - install -m 755 target/release/forge "$PREFIX/bin/"
+        - install -m 644 target/release/librustc_codegen_forge.dylib "$PREFIX/bin/"
     - if: unix and target_platform != "osx-64"
-      then: install -m 755 bin/forge backend/librustc_codegen_forge.* "$PREFIX/bin/"
+      then:
+        - install -m 755 bin/forge "$PREFIX/bin/"
+        # An executable plugin in bin would become a pixi global command.
+        - install -m 644 backend/librustc_codegen_forge.* "$PREFIX/bin/"
     - if: unix
-      then: ln -s forge "$PREFIX/bin/rforge"
+      then:
+        - ln -s forge "$PREFIX/bin/rforge"
+        # The marker `forge setup` writes for a non-rustup toolchain.
+        - '"$PREFIX/bin/rustc" -vV > "$PREFIX/bin/librustc_codegen_forge.rustc-version"'
       else:
         - copy /b bin\forge.exe "%LIBRARY_BIN%\forge.exe"
         - copy /b bin\forge.exe "%LIBRARY_BIN%\rforge.exe"
         - copy /b backend\rustc_codegen_forge.dll "%LIBRARY_BIN%\rustc_codegen_forge.dll"
+        - '"%LIBRARY_BIN%\rustc.exe" -vV > "%LIBRARY_BIN%\rustc_codegen_forge.rustc-version"'
 
 requirements:
   build:
@@ -82,7 +90,10 @@ requirements:
   run:
     - rust ==${{ rust_version }}
     - if: linux
-      then: libgcc
+      then:
+        - libgcc
+        # Rust depends on gcc_impl, but only gcc supplies the cc command.
+        - gcc
     - if: osx
       then: __osx >=11.0
     - if: win
@@ -105,6 +116,8 @@ tests:
           - set "RUSTUP_HOME=%CD%\.rustup"
           - set "FORGE_EXPERIMENTAL_WINDOWS=1"
           - rforge --forge-version | findstr /l /c:"forge v${{ version }} ("
+      - if: linux
+        then: forge doctor
       - cargo new --vcs none --bin smoke
       - cd smoke
       - forge run --offline --no-llvm-fallback
