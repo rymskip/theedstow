@@ -1,9 +1,10 @@
 context:
   version: "0.2.4"
-  build_number: 1
+  build_number: 2
   download_url: https://github.com/0xtlt/forge/releases/download/v${{ version }}/forge-v${{ version }}
-  # The top-level backend in the release links to this exact rustc_driver.
-  rust_version: "1.101.0"
+  default_rust: "1.101.0"
+  backend_dir: ${{ "Library/backend" if win else "libexec/forge/backend" }}
+  plugin: ${{ "rustc_codegen_forge.dll" if win else "librustc_codegen_forge.dylib" if osx else "librustc_codegen_forge.so" }}
 
 package:
   name: forge
@@ -23,7 +24,7 @@ source:
     then:
       - url: https://github.com/0xtlt/forge/archive/refs/tags/v${{ version }}.tar.gz
         sha256: 60358b502525367f531c1a6aca33bcbfdf6aecf712d11d7ee7488f0002cb5497
-      - url: https://static.rust-lang.org/dist/2026-12-24/rustc-dev-${{ rust_version }}-x86_64-apple-darwin.tar.xz
+      - url: https://static.rust-lang.org/dist/2026-12-24/rustc-dev-${{ default_rust }}-x86_64-apple-darwin.tar.xz
         sha256: d26f81dec015eb43860faa963ddc15068950b8428df44d886e7f31086c35c20f
         target_directory: toolchain
   - if: target_platform == "osx-arm64"
@@ -34,6 +35,14 @@ source:
     then:
       url: ${{ download_url }}-x86_64-pc-windows-msvc.tar.gz
       sha256: b41a8131a3d8609f40212cbb016e2aa6af4b1bc6a5cfba5ebe9499f08fceab8a
+  # These manifests pin the compiler, standard library, Cargo and rustc-dev
+  # archives used to build and exercise the other three plugins.
+  - url: https://static.rust-lang.org/dist/channel-rust-1.100.1.toml
+    sha256: 5b7037aed7436905b9c8ebc5af92554df9e045408a294a8f08f216ff7687d273
+  - url: https://static.rust-lang.org/dist/channel-rust-1.99.1.toml
+    sha256: fb152be80975c194aa5fc684b2aec3a6e14e2b855efe2faa4e5f8ae6e590f463
+  - url: https://static.rust-lang.org/dist/2026-11-13/channel-rust-nightly.toml
+    sha256: f40c762a71846e6c75cf351f9c30b1f9d0d5119ca46673a90bfde100f4eae3e2
 
 build:
   number: ${{ build_number }}
@@ -41,7 +50,11 @@ build:
     overlinking_behavior: error
     missing_dso_allowlist:
       - api-ms-win-core-synch-l1-2-0.dll
-  # Forge discovers a sibling plugin even with a custom FORGE_HOME.
+      # Only one rustc can be installed in the prefix. Each alternative
+      # plugin loads its own driver's exact hash from the active toolchain.
+      - librustc_driver-*.so
+      - "@rpath/librustc_driver-*.dylib"
+      - rustc_driver-*.dll
   script:
     - if: target_platform == "osx-64"
       then:
@@ -52,47 +65,35 @@ build:
         - export RUSTC="$BUILD_PREFIX/bin/rustc" RUSTC_BOOTSTRAP=1
         - export CARGO_PROFILE_RELEASE_DEBUG=0 FORGE_BUILD_CHANNEL=stable
         - cargo build --release --locked -p forge-tool -p rustc_codegen_forge
-        - install -m 755 target/release/forge "$PREFIX/bin/"
-        - install -m 644 target/release/librustc_codegen_forge.dylib "$PREFIX/bin/"
-    - if: unix and target_platform != "osx-64"
-      then:
-        - install -m 755 bin/forge "$PREFIX/bin/"
-        # An executable plugin in bin would become a pixi global command.
-        - install -m 644 backend/librustc_codegen_forge.* "$PREFIX/bin/"
-    - if: osx
-      # Cargo embeds its temporary output path as the plugin's own install name.
-      # rustc loads it by path; rattler-build adds the library rpath and signs it.
-      then: install_name_tool -id librustc_codegen_forge.dylib "$PREFIX/bin/librustc_codegen_forge.dylib"
+        - mkdir -p bin backend
+        - cp target/release/forge bin/
+        - cp target/release/librustc_codegen_forge.dylib backend/
     - if: unix
-      then:
-        - ln -s forge "$PREFIX/bin/rforge"
-        # The marker `forge setup` writes for a non-rustup toolchain.
-        - '"$PREFIX/bin/rustc" -vV > "$PREFIX/bin/librustc_codegen_forge.rustc-version"'
-      else:
-        - copy /b bin\forge.exe "%LIBRARY_BIN%\forge.exe"
-        - copy /b bin\forge.exe "%LIBRARY_BIN%\rforge.exe"
-        - copy /b backend\rustc_codegen_forge.dll "%LIBRARY_BIN%\rustc_codegen_forge.dll"
-        - '"%LIBRARY_BIN%\rustc.exe" -vV > "%LIBRARY_BIN%\rustc_codegen_forge.rustc-version"'
+      then: python "$RECIPE_DIR/backends.py"
+      else: python "%RECIPE_DIR%\backends.py"
 
 requirements:
   build:
+    - python >=3.12
     - if: linux
       then: ${{ stdlib('c') }}
     - if: target_platform == "osx-64"
       then:
         - ${{ compiler('c') }}
         - ${{ stdlib('c') }}
-        - rust ==${{ rust_version }}
+        - rust ==${{ default_rust }}
   host:
-    - rust ==${{ rust_version }}
+    - rust ==${{ default_rust }}
     - if: linux
-      then: libgcc
+      then:
+        - libgcc
+        - gcc
     - if: win
       then:
         - ucrt
         - vc14_runtime
   run:
-    - rust ==${{ rust_version }}
+    - rust ==${{ default_rust }}|==1.100.1|==1.99.1
     - if: linux
       then:
         - libgcc
@@ -110,13 +111,18 @@ tests:
       bin:
         - forge
         - rforge
+      files:
+        - ${{ backend_dir }}/${{ plugin }}
+        - ${{ backend_dir }}/1.100.1/${{ plugin }}
+        - ${{ backend_dir }}/1.99.1/${{ plugin }}
+        - ${{ backend_dir }}/nightly-2026-11-13/${{ plugin }}
   - script:
       - if: unix
         then:
-          - export FORGE_HOME="$PWD/.forge" RUSTUP_HOME="$PWD/.rustup"
+          - export HOME="$PWD" RUSTUP_HOME="$PWD/.rustup"
           - rforge --forge-version | grep -F "forge v${{ version }} ("
         else:
-          - set "FORGE_HOME=%CD%\.forge"
+          - set "USERPROFILE=%CD%"
           - set "RUSTUP_HOME=%CD%\.rustup"
           - set "FORGE_EXPERIMENTAL_WINDOWS=1"
           - rforge --forge-version | findstr /l /c:"forge v${{ version }} ("
@@ -137,5 +143,8 @@ about:
     - THIRD-PARTY.txt
   summary: Rust compiler backend and Cargo front end with a shared build cache
   description: |
-    The forge and rforge commands use the bundled backend for Rust ${{ rust_version }}.
+    Forge includes backends for Rust ${{ default_rust }}, 1.100.1, 1.99.1 and
+    nightly-2026-11-13. Use forge +<toolchain> to select a rustup toolchain.
+    With a custom FORGE_HOME, set FORGE_BACKEND to the environment's
+    ${{ backend_dir }} directory to use the bundled plugins.
     Native Windows builds require the MSVC build tools and FORGE_EXPERIMENTAL_WINDOWS=1.
