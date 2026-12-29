@@ -1,0 +1,124 @@
+context:
+  version: "0.2.4"
+  build_number: 0
+  download_url: https://github.com/0xtlt/forge/releases/download/v${{ version }}/forge-v${{ version }}
+  # The top-level backend in the release links to this exact rustc_driver.
+  rust_version: "1.101.0"
+
+package:
+  name: forge
+  version: ${{ version }}
+
+source:
+  - if: target_platform == "linux-64"
+    then:
+      url: ${{ download_url }}-x86_64-unknown-linux-gnu.tar.gz
+      sha256: 6b0e6654b2be9ce35cd112b078bda54972a7f4a0f5c24d34181b5aef10d503fd
+  - if: target_platform == "linux-aarch64"
+    then:
+      url: ${{ download_url }}-aarch64-unknown-linux-gnu.tar.gz
+      sha256: 55b3be1b73b2505137e073317b2675deb224361936a485c5cb184f4ba46645da
+  # Upstream supports Intel Macs but does not publish binaries for them.
+  - if: target_platform == "osx-64"
+    then:
+      - url: https://github.com/0xtlt/forge/archive/refs/tags/v${{ version }}.tar.gz
+        sha256: 60358b502525367f531c1a6aca33bcbfdf6aecf712d11d7ee7488f0002cb5497
+      - url: https://static.rust-lang.org/dist/2026-12-24/rustc-dev-${{ rust_version }}-x86_64-apple-darwin.tar.xz
+        sha256: d26f81dec015eb43860faa963ddc15068950b8428df44d886e7f31086c35c20f
+        target_directory: toolchain
+  - if: target_platform == "osx-arm64"
+    then:
+      url: ${{ download_url }}-aarch64-apple-darwin.tar.gz
+      sha256: 8f32aa328b6c496d6c080b7b45c9a782bbd586f90020d67dc1e9c9fb363618e9
+  - if: target_platform == "win-64"
+    then:
+      url: ${{ download_url }}-x86_64-pc-windows-msvc.tar.gz
+      sha256: b41a8131a3d8609f40212cbb016e2aa6af4b1bc6a5cfba5ebe9499f08fceab8a
+
+build:
+  number: ${{ build_number }}
+  dynamic_linking:
+    overlinking_behavior: error
+    missing_dso_allowlist:
+      - api-ms-win-core-synch-l1-2-0.dll
+  # Forge discovers a sibling plugin even with a custom FORGE_HOME.
+  script:
+    - if: target_platform == "osx-64"
+      then:
+        # Keep rustc's private development libraries out of the package.
+        - libdir=lib/rustlib/x86_64-apple-darwin/lib
+        - cp -R "toolchain/rustc-dev/$libdir/." "$BUILD_PREFIX/$libdir/"
+        - export CARGO_HOME="$SRC_DIR/.cargo-home"
+        - export RUSTC="$BUILD_PREFIX/bin/rustc" RUSTC_BOOTSTRAP=1
+        - export CARGO_PROFILE_RELEASE_DEBUG=0 FORGE_BUILD_CHANNEL=stable
+        - cargo build --release --locked -p forge-tool -p rustc_codegen_forge
+        - install -m 755 target/release/forge target/release/librustc_codegen_forge.dylib "$PREFIX/bin/"
+    - if: unix and target_platform != "osx-64"
+      then: install -m 755 bin/forge backend/librustc_codegen_forge.* "$PREFIX/bin/"
+    - if: unix
+      then: ln -s forge "$PREFIX/bin/rforge"
+      else:
+        - copy /b bin\forge.exe "%LIBRARY_BIN%\forge.exe"
+        - copy /b bin\forge.exe "%LIBRARY_BIN%\rforge.exe"
+        - copy /b backend\rustc_codegen_forge.dll "%LIBRARY_BIN%\rustc_codegen_forge.dll"
+
+requirements:
+  build:
+    - if: linux
+      then: ${{ stdlib('c') }}
+    - if: target_platform == "osx-64"
+      then:
+        - ${{ compiler('c') }}
+        - ${{ stdlib('c') }}
+        - rust ==${{ rust_version }}
+  host:
+    - rust ==${{ rust_version }}
+    - if: linux
+      then: libgcc
+    - if: win
+      then:
+        - ucrt
+        - vc14_runtime
+  run:
+    - rust ==${{ rust_version }}
+    - if: linux
+      then: libgcc
+    - if: osx
+      then: __osx >=11.0
+    - if: win
+      then:
+        - ucrt
+        - vc14_runtime
+
+tests:
+  - package_contents:
+      bin:
+        - forge
+        - rforge
+  - script:
+      - if: unix
+        then:
+          - export FORGE_HOME="$PWD/.forge" RUSTUP_HOME="$PWD/.rustup"
+          - rforge --forge-version | grep -F "forge v${{ version }} ("
+        else:
+          - set "FORGE_HOME=%CD%\.forge"
+          - set "RUSTUP_HOME=%CD%\.rustup"
+          - set "FORGE_EXPERIMENTAL_WINDOWS=1"
+          - rforge --forge-version | findstr /l /c:"forge v${{ version }} ("
+      - cargo new --vcs none --bin smoke
+      - cd smoke
+      - forge run --offline --no-llvm-fallback
+
+about:
+  homepage: https://forge.prismsdk.dev/
+  repository: https://github.com/0xtlt/forge
+  documentation: https://github.com/0xtlt/forge/blob/main/docs/cli.md
+  license: MIT OR Apache-2.0
+  license_file:
+    - LICENSE-MIT
+    - LICENSE-APACHE
+    - THIRD-PARTY.txt
+  summary: Rust compiler backend and Cargo front end with a shared build cache
+  description: |
+    The forge and rforge commands use the bundled backend for Rust ${{ rust_version }}.
+    Native Windows builds require the MSVC build tools and FORGE_EXPERIMENTAL_WINDOWS=1.

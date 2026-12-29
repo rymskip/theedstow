@@ -1,0 +1,10 @@
+c_stdlib:
+  - if: linux
+    then: sysroot
+  - if: osx
+    then: macosx_deployment_target
+c_stdlib_version:
+  - if: linux
+    then: "2.39"
+  - if: osx
+    then: "11.0"
