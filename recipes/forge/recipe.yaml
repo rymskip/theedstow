@@ -59,6 +59,10 @@ build:
         - install -m 755 bin/forge "$PREFIX/bin/"
         # An executable plugin in bin would become a pixi global command.
         - install -m 644 backend/librustc_codegen_forge.* "$PREFIX/bin/"
+    - if: osx
+      # Cargo embeds its temporary output path as the plugin's own install name.
+      # rustc loads it by path; rattler-build adds the library rpath and signs it.
+      then: install_name_tool -id librustc_codegen_forge.dylib "$PREFIX/bin/librustc_codegen_forge.dylib"
     - if: unix
       then:
         - ln -s forge "$PREFIX/bin/rforge"
