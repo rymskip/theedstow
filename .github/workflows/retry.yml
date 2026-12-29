@@ -67,10 +67,20 @@ jobs:
           echo "Hosted runners unavailable for ${busy[*]}; retrying $endpoint in ${delay}s."
           sleep "$delay"
 
-          latest=$(gh api "$repo/actions/workflows/publish.yml/runs?branch=main&per_page=1" \
-            --jq '.workflow_runs[0] | "\(.id) \(.run_attempt) \(.status)"')
-          if [[ "$latest" != "$RUN_ID $ATTEMPT completed" ]]; then
-            echo "A newer publish run or attempt superseded this retry."
-            exit 0
-          fi
-          gh api --method POST "$repo/$endpoint"
+          # Pushes with no changed recipes run the plan but skip publishing.
+          # Look past those, stopping at any real publish or newer attempt.
+          runs=$(gh api "$repo/actions/workflows/publish.yml/runs?branch=main&per_page=10" \
+            --jq '.workflow_runs[] | [.id, .run_attempt, .status, .conclusion] | @tsv')
+          while read -r id attempt status result; do
+            [[ "$status" == completed ]] || break
+            if [[ "$id" == "$RUN_ID" ]]; then
+              [[ "$attempt" == "$ATTEMPT" ]] || break
+              gh api --method POST "$repo/$endpoint"
+              exit 0
+            fi
+            [[ "$result" == success ]] || break
+            publish=$(gh api --paginate "$repo/actions/runs/$id/jobs?per_page=100" \
+              --jq '.jobs[] | select(.name == "publish") | .conclusion')
+            [[ "$publish" == skipped ]] || break
+          done <<< "$runs"
+          echo "A newer publish run or attempt superseded this retry."
