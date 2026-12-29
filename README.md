@@ -32,6 +32,12 @@ the recipe applies to that release and every one after it. A request upstream
 that meets a server error, a rate limit, a dropped connection or a timeout is
 tried up to four times before its recipe counts as failed.
 
+When GitHub reports that a hosted runner never picked up a job, the retry
+workflow waits 1–2 minutes, then 2–4 and 4–8 minutes on successive failures.
+It checks the job's failure annotation and skips the retry if a newer publish
+run or attempt has started. When a run also has build or test failures, it
+retries only one unassigned job at a time.
+
 A recipe's latest version comes from `extra.latest_version_url` when it sets
 one, otherwise from the release GitHub marks as latest for `about.repository`,
 or its highest stable tag when the repository publishes no releases. A page at
