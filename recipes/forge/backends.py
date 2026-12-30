@@ -101,7 +101,7 @@ for path in sorted(Path.cwd().glob("channel-rust-*.toml")):
                 os.environ,
                 RUSTC=str(compiler),
                 RUSTC_BOOTSTRAP="1",
-                RUSTFLAGS=f"-Lnative={toolchain}/lib",
+                RUSTFLAGS=f"{os.environ['RUSTFLAGS']} -Lnative={toolchain}/lib",
             ),
             check=True,
         )

@@ -65,6 +65,8 @@ build:
         - export CARGO_HOME="$SRC_DIR/.cargo-home"
         - export RUSTC="$BUILD_PREFIX/bin/rustc" RUSTC_BOOTSTRAP=1
         - export CARGO_PROFILE_RELEASE_DEBUG=0 FORGE_BUILD_CHANNEL=stable
+        # Room for the longer install names the packaging step writes.
+        - export RUSTFLAGS="-C link-arg=-Wl,-headerpad_max_install_names"
         - cargo build --release --locked -p forge-tool -p rustc_codegen_forge
         - mkdir -p bin backend
         - cp target/release/forge bin/
