@@ -1,6 +1,6 @@
 context:
-  version: "0.2.4"
-  build_number: 3
+  version: "0.3.0"
+  build_number: 1
   download_url: https://github.com/0xtlt/forge/releases/download/v${{ version }}/forge-v${{ version }}
   default_rust: "1.101.0"
   backend_dir: ${{ "Library/backend" if win else "libexec/forge/backend" }}
@@ -14,27 +14,27 @@ source:
   - if: target_platform == "linux-64"
     then:
       url: ${{ download_url }}-x86_64-unknown-linux-gnu.tar.gz
-      sha256: 6b0e6654b2be9ce35cd112b078bda54972a7f4a0f5c24d34181b5aef10d503fd
+      sha256: e2f921c2a88765954240a2792266e385a6cbb1c0570dd123e7ba763e0b007ceb
   - if: target_platform == "linux-aarch64"
     then:
       url: ${{ download_url }}-aarch64-unknown-linux-gnu.tar.gz
-      sha256: 55b3be1b73b2505137e073317b2675deb224361936a485c5cb184f4ba46645da
+      sha256: 76e9ace42aec461f8e4ea5b189078f10dde161746b4520e2f121835abbeb47d5
   # Upstream supports Intel Macs but does not publish binaries for them.
   - if: target_platform == "osx-64"
     then:
       - url: https://github.com/0xtlt/forge/archive/refs/tags/v${{ version }}.tar.gz
-        sha256: 60358b502525367f531c1a6aca33bcbfdf6aecf712d11d7ee7488f0002cb5497
+        sha256: 82042faa413898bdc1a1b6b4e924df2b5e4d553e620a1818794317b139e63d1e
       - url: https://static.rust-lang.org/dist/2026-12-24/rustc-dev-${{ default_rust }}-x86_64-apple-darwin.tar.xz
         sha256: d26f81dec015eb43860faa963ddc15068950b8428df44d886e7f31086c35c20f
         target_directory: toolchain
   - if: target_platform == "osx-arm64"
     then:
       url: ${{ download_url }}-aarch64-apple-darwin.tar.gz
-      sha256: 8f32aa328b6c496d6c080b7b45c9a782bbd586f90020d67dc1e9c9fb363618e9
+      sha256: f0a09017ce229f696278d63c19e6d25d1ed1023b75352d53e3baacda987d0e09
   - if: target_platform == "win-64"
     then:
       url: ${{ download_url }}-x86_64-pc-windows-msvc.tar.gz
-      sha256: b41a8131a3d8609f40212cbb016e2aa6af4b1bc6a5cfba5ebe9499f08fceab8a
+      sha256: 3bb2cedaa376d4e7dc5ddaf18bcce19fee4857116dd26e8ece3187c8da981367
   # These manifests pin the compiler, standard library, Cargo and rustc-dev
   # archives used to build and exercise the other three plugins.
   - url: https://static.rust-lang.org/dist/channel-rust-1.100.1.toml
